@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบแปลงข้อมูลข้อความเป็นตาราง</title>
+    <!-- ฟอนต์ภาษาไทย Sarabun -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- ไลบรารีสำหรับ Export Excel (SheetJS) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- ไลบรารีสำหรับ Export รูปภาพ (html2canvas) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --success: #16a34a;
+            --success-hover: #15803d;
+            --teams: #5b5fc7;
+            --teams-hover: #444791;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Sarabun', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            background: var(--card);
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label.main-label {
+            font-weight: 600;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 160px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            resize: vertical;
+            margin-bottom: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary);
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s, transform 0.1s;
+            color: white;
+        }
+
+        button:active { transform: scale(0.98); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-convert { background-color: var(--primary); }
+        .btn-convert:hover:not(:disabled) { background-color: var(--primary-hover); }
+        .btn-copy-img { background-color: var(--teams); }
+        .btn-copy-img:hover:not(:disabled) { background-color: var(--teams-hover); }
+        .btn-dl-img { background-color: #0284c7; }
+        .btn-dl-img:hover:not(:disabled) { background-color: #0369a1; }
+        .btn-excel { background-color: var(--success); }
+        .btn-excel:hover:not(:disabled) { background-color: var(--success-hover); }
+        .btn-clear { background-color: var(--danger); }
+        .btn-clear:hover:not(:disabled) { background-color: var(--danger-hover); }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #475569;
+        }
+
+        /* พื้นที่ Capture ส่งออกเป็นรูปภาพ */
+        .capture-wrapper {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        /* ส่วนหัวข้อที่ดึงจากข้อความ */
+        .header-banner {
+            background: #eff6ff;
+            border-left: 4px solid var(--primary);
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            color: #1e293b;
+        }
+
+        .header-banner .title-line {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1e3a8a;
+            margin: 0 0 4px 0;
+        }
+
+        .header-banner .sub-line {
+            font-size: 14px;
+            font-weight: 500;
+            color: #334155;
+            margin: 2px 0;
+        }
+
+        /* ส่วนสรุปจำนวนคนแยกตาม Shop (Multi-select Toggle Badges) */
+        .summary-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+
+        .summary-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 8px;
+        }
+
+        .summary-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .shop-badge {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #1e293b;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .shop-badge:hover {
+            border-color: var(--primary);
+            background: #eef2ff;
+        }
+
+        .shop-badge .count {
+            background: var(--primary);
+            color: #ffffff;
+            border-radius: 999px;
+            padding: 1px 7px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        /* สถานะป้ายที่ถูกเลือก (Active) */
+        .shop-badge.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .shop-badge.active .count {
+            background: #ffffff;
+            color: var(--primary);
+        }
+
+        /* สถานะป้ายที่ไม่ได้เลือก (Inactive) */
+        .shop-badge.inactive {
+            background: #f1f5f9;
+            border-color: #e2e8f0;
+            color: #94a3b8;
+            opacity: 0.75;
+        }
+
+        .shop-badge.inactive .count {
+            background: #cbd5e1;
+            color: #ffffff;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+            min-height: 220px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 650px;
+            background: #ffffff;
+        }
+
+        th, td {
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            text-align: left;
+            font-size: 14px;
+        }
+
+        thead tr.header-row th {
+            background-color: #1e293b;
+            color: #ffffff;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s;
+        }
+
+        thead tr.header-row th:hover {
+            background-color: #334155;
+        }
+
+        .sort-icon {
+            display: inline-block;
+            margin-left: 6px;
+            font-size: 11px;
+            opacity: 0.55;
+        }
+
+        .sort-active .sort-icon {
+            opacity: 1;
+            color: #93c5fd;
+        }
+
+        .filter-row th {
+            background-color: #f1f5f9;
+            padding: 6px;
+            vertical-align: middle;
+        }
+
+        .filter-input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 13px;
+            outline: none;
+            background: #fff;
+        }
+
+        .filter-input:focus { border-color: var(--primary); }
+
+        /* Dropdown Shop */
+        .shop-filter-container {
+            position: relative;
+            width: 100%;
+        }
+
+        .shop-dropdown-btn {
+            width: 100%;
+            padding: 6px 8px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 400;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .shop-dropdown-btn:hover { border-color: var(--primary); }
+
+        .shop-dropdown-btn span.btn-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 115px;
+        }
+
+        .shop-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: 100%;
+            right: 0;
+            width: 230px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+            z-index: 100;
+            margin-top: 4px;
+            padding: 8px;
+            color: #1e293b;
+        }
+
+        .shop-dropdown-menu.open { display: block; }
+
+        .shop-search-input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 13px;
+            margin-bottom: 8px;
+            outline: none;
+        }
+
+        .shop-search-input:focus { border-color: var(--primary); }
+
+        .shop-actions {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .shop-actions button {
+            padding: 4px 8px;
+            font-size: 11px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            color: #1e293b;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .shop-actions button:hover { background: #cbd5e1; }
+
+        .shop-list {
+            max-height: 200px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .shop-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 400;
+            margin: 0;
+            user-select: none;
+        }
+
+        .shop-item:hover { background-color: #f1f5f9; }
+
+        .shop-item-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .shop-item input[type="checkbox"] {
+            cursor: pointer;
+            accent-color: var(--primary);
+            width: 15px;
+            height: 15px;
+        }
+
+        .shop-item-count {
+            font-size: 11px;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+
+        tbody tr:nth-child(even) { background-color: #f8fafc; }
+        tbody tr:hover { background-color: #e0e7ff; }
+
+        .text-center { text-align: center; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #94a3b8;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #0f172a;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 แปลงข้อมูลข้อความเป็นตาราง</h1>
+
+    <label class="main-label" for="rawInput">วางข้อความทั้งหมดจาก MS Teams ได้เลย (ระบบจะแยกหัวข้อประกาศและตารางให้อัตโนมัติ):</label>
+    <textarea id="rawInput" placeholder="ก๊อปปี้ข้อความทั้งหมดมาวางที่นี่ได้ทันที เช่น:
+Everyone
+เรียนทุกท่าน
+แจ้งรายชื่อพนักงานเซ็น I-Zign หนังสือรับสภาพหนี้สินค้าสูญหาย เดือนธันวาคม 2569
+โปรดดำเนินการภายใน วันที่ 30 ธันวาคม 2569
+1	1071	จงใจ	ฟองจันทร์	SW1
+..."></textarea>
+
+    <div class="button-group">
+        <button class="btn-convert" onclick="convertTextToTable()">🔄 แปลงเป็นตาราง</button>
+        <button class="btn-copy-img" id="btnCopyImg" onclick="copyTableAsImage()" disabled>📋 คัดลอกรูปภาพ (วางใน MS Teams)</button>
+        <button class="btn-dl-img" id="btnDlImg" onclick="downloadTableAsImage()" disabled>🖼️ บันทึกเป็นรูปภาพ (PNG)</button>
+        <button class="btn-excel" id="btnExcel" onclick="exportToExcel()" disabled>📥 Export เป็น Excel</button>
+        <button class="btn-clear" onclick="clearAll()">🗑️ ล้างข้อความ</button>
+    </div>
+
+    <div class="status-bar" id="statusBar" style="display: none;">
+        <span id="rowCountText">แสดงข้อมูล 0 รายการ</span>
+        <button style="background:#64748b; padding:5px 10px; font-size:12px;" onclick="resetFilters()">ล้างตัวกรอง (Reset Filter)</button>
+    </div>
+
+    <!-- พื้นที่สำหรับแสดงผลและ Capture Export เป็นรูปภาพ -->
+    <div class="capture-wrapper" id="captureArea">
+        <!-- แสดงข้อความหัวข้อที่ดึงมาอัตโนมัติ -->
+        <div class="header-banner" id="headerBanner" style="display: none;"></div>
+
+        <!-- สรุปยอดแยกตามร้าน (คลิกเลือกได้หลายร้านพร้อมกัน) -->
+        <div class="summary-box" id="summaryBox" style="display: none;">
+            <div class="summary-title" id="summaryTitle">สรุปจำนวนพนักงานแยกตาม Shop</div>
+            <div class="summary-badges" id="summaryBadges"></div>
+        </div>
+
+        <div class="table-scroll" id="tableScroll">
+            <table id="dataTable">
+                <thead>
+                    <tr class="header-row">
+                        <th class="text-center" style="width: 90px;" onclick="sortByColumn('seq')" id="th-seq">
+                            ลำดับ<span class="sort-icon">↕</span>
+                        </th>
+                        <th class="text-center" style="width: 110px;" onclick="sortByColumn('id')" id="th-id">
+                            ID<span class="sort-icon">↕</span>
+                        </th>
+                        <th onclick="sortByColumn('firstName')" id="th-firstName">
+                            ชื่อ<span class="sort-icon">↕</span>
+                        </th>
+                        <th onclick="sortByColumn('lastName')" id="th-lastName">
+                            นามสกุล<span class="sort-icon">↕</span>
+                        </th>
+                        <th class="text-center" style="width: 175px;" onclick="sortByColumn('shop')" id="th-shop">
+                            Shop<span class="sort-icon">↕</span>
+                        </th>
+                    </tr>
+                    <tr class="filter-row" id="filterRow" style="display: none;">
+                        <th><input type="text" class="filter-input" data-col="0" placeholder="กรองลำดับ..." onkeyup="applyFilters()"></th>
+                        <th><input type="text" class="filter-input" data-col="1" placeholder="กรอง ID..." onkeyup="applyFilters()"></th>
+                        <th><input type="text" class="filter-input" data-col="2" placeholder="กรองชื่อ..." onkeyup="applyFilters()"></th>
+                        <th><input type="text" class="filter-input" data-col="3" placeholder="กรองนามสกุล..." onkeyup="applyFilters()"></th>
+                        <th>
+                            <div class="shop-filter-container" id="shopFilterContainer">
+                                <button type="button" class="shop-dropdown-btn" onclick="toggleShopDropdown(event)">
+                                    <span class="btn-label" id="shopBtnLabel">ทั้งหมด (All)</span>
+                                    <span>▾</span>
+                                </button>
+                                <div class="shop-dropdown-menu" id="shopDropdownMenu" onclick="event.stopPropagation()">
+                                    <input type="text" class="shop-search-input" id="shopSearchInput" placeholder="🔍 ค้นหาชื่อร้าน..." oninput="filterShopDropdownList()">
+                                    <div class="shop-actions">
+                                        <button type="button" onclick="selectAllVisibleShops(true)">เลือกทั้งหมด</button>
+                                        <button type="button" onclick="selectAllVisibleShops(false)">ล้างที่เลือก</button>
+                                    </div>
+                                    <div class="shop-list" id="shopList"></div>
+                                </div>
+                            </div>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr>
+                        <td colspan="5" class="empty-state">ยังไม่มีข้อมูล กรุณาวางข้อความแล้วกด "แปลงเป็นตาราง"</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    let allData = [];
+    let headerLines = [];
+    let uniqueShops = [];
+    let shopCountsAll = {};
+    let sortState = { column: null, direction: 'asc' };
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    document.addEventListener('click', () => {
+        const menu = document.getElementById('shopDropdownMenu');
+        if (menu) menu.classList.remove('open');
+    });
+
+    function toggleShopDropdown(event) {
+        event.stopPropagation();
+        const menu = document.getElementById('shopDropdownMenu');
+        menu.classList.toggle('open');
+        if (menu.classList.contains('open')) {
+            document.getElementById('shopSearchInput').focus();
+        }
+    }
+
+    // ตรวจสอบคำขึ้นต้นหรือคำลงท้ายที่ไม่ต้องนำมาแสดงในหัวข้อ
+    function isIgnoredGreeting(line) {
+        const cleaned = line.replace(/\s+/g, '').toLowerCase();
+        const ignoredPatterns = [
+            'everyone',
+            '@everyone',
+            'เรียนทุกท่าน',
+            'สวัสดีค่ะ',
+            'สวัสดีครับ',
+            'ขอบคุณค่ะ',
+            'ขอบคุณครับ',
+            'ขอบคุณล่วงหน้าค่ะ',
+            'ขอบคุณล่วงหน้าครับ',
+            'ด้วยความเคารพ'
+        ];
+        return ignoredPatterns.includes(cleaned);
+    }
+
+    // ตรวจสอบว่าเป็นข้อมูลแถวในตารางหรือไม่
+    function parseDataRow(trimmed) {
+        if (!/^\d+[\t\s]+\d+[\t\s]+/.test(trimmed)) {
+            return null;
+        }
+
+        let cols = trimmed.includes('\t')
+            ? trimmed.split('\t').map(c => c.trim()).filter(c => c !== '')
+            : trimmed.split(/\s{2,}/).map(c => c.trim());
+
+        if (cols.length < 5) {
+            const spaceCols = trimmed.split(/\s+/);
+            if (spaceCols.length >= 5) {
+                cols = [
+                    spaceCols[0],
+                    spaceCols[1],
+                    spaceCols[2],
+                    spaceCols[3],
+                    spaceCols.slice(4).join(' ')
+                ];
+            } else {
+                return null;
+            }
+        } else if (cols.length > 5) {
+            cols = [cols[0], cols[1], cols[2], cols[3], cols.slice(4).join(' ')];
+        }
+
+        return {
+            seq: cols[0],
+            id: cols[1],
+            firstName: cols[2],
+            lastName: cols[3],
+            shop: cols[4]
+        };
+    }
+
+    // 1. แปลงข้อความเป็นตาราง + แยกหัวข้อประกาศอัตโนมัติ
+    function convertTextToTable() {
+        const rawText = document.getElementById('rawInput').value;
+        if (!rawText.trim()) {
+            showToast('⚠️ กรุณาวางข้อความก่อนกดแปลงเป็นตาราง');
+            return;
+        }
+
+        const lines = rawText.split(/\r?\n/);
+        allData = [];
+        headerLines = [];
+        sortState = { column: null, direction: 'asc' };
+        updateSortIcons();
+
+        let dataStarted = false;
+
+        lines.forEach(line => {
+            const trimmed = line.trim();
+            if (!trimmed) return;
+
+            const rowObj = parseDataRow(trimmed);
+            if (rowObj) {
+                dataStarted = true;
+                allData.push(rowObj);
+            } else if (!dataStarted && !isIgnoredGreeting(trimmed)) {
+                headerLines.push(trimmed);
+            }
+        });
+
+        // นับจำนวนคนต่อร้านจากข้อมูลทั้งหมด
+        shopCountsAll = {};
+        allData.forEach(item => {
+            if (item.shop) {
+                shopCountsAll[item.shop] = (shopCountsAll[item.shop] || 0) + 1;
+            }
+        });
+
+        renderHeaderBanner();
+        buildShopFilterList();
+        applyFilters();
+
+        const hasData = allData.length > 0;
+        document.getElementById('filterRow').style.display = hasData ? '' : 'none';
+        document.getElementById('statusBar').style.display = hasData ? 'flex' : 'none';
+        document.getElementById('summaryBox').style.display = hasData ? 'block' : 'none';
+        document.getElementById('btnCopyImg').disabled = !hasData;
+        document.getElementById('btnDlImg').disabled = !hasData;
+        document.getElementById('btnExcel').disabled = !hasData;
+
+        showToast(`✅ แปลงข้อมูลสำเร็จ ${allData.length} รายการ`);
+    }
+
+    // แสดงข้อความประกาศเหนือตาราง
+    function renderHeaderBanner() {
+        const banner = document.getElementById('headerBanner');
+        if (headerLines.length === 0) {
+            banner.style.display = 'none';
+            banner.innerHTML = '';
+            return;
+        }
+
+        banner.innerHTML = headerLines.map((line, idx) => {
+            const cls = idx === 0 ? 'title-line' : 'sub-line';
+            return `<p class="${cls}">${escapeHtml(line)}</p>`;
+        }).join('');
+        banner.style.display = 'block';
+    }
+
+    // สร้างรายการ Checkbox สำหรับ Shop + ช่องค้นหา
+    function buildShopFilterList() {
+        uniqueShops = Object.keys(shopCountsAll).sort((a, b) => a.localeCompare(b, 'th'));
+        document.getElementById('shopSearchInput').value = '';
+
+        const shopListEl = document.getElementById('shopList');
+        shopListEl.innerHTML = '';
+
+        uniqueShops.forEach(shop => {
+            const label = document.createElement('label');
+            label.className = 'shop-item';
+            label.dataset.shopName = shop.toLowerCase();
+            label.innerHTML = `
+                <div class="shop-item-left">
+                    <input type="checkbox" class="shop-checkbox" value="${escapeHtml(shop)}" checked onchange="onShopCheckChange()">
+                    <span>${escapeHtml(shop)}</span>
+                </div>
+                <span class="shop-item-count">${shopCountsAll[shop]}</span>
+            `;
+            shopListEl.appendChild(label);
+        });
+
+        updateShopButtonLabel();
+    }
+
+    // 2. ค้นหาชื่อร้านภายใน Dropdown
+    function filterShopDropdownList() {
+        const keyword = document.getElementById('shopSearchInput').value.trim().toLowerCase();
+        document.querySelectorAll('#shopList .shop-item').forEach(item => {
+            const name = item.dataset.shopName || '';
+            item.style.display = name.includes(keyword) ? 'flex' : 'none';
+        });
+    }
+
+    // เลือกทั้งหมด / ล้างที่เลือก (เฉพาะร้านที่แสดงอยู่จากการค้นหาใน Dropdown)
+    function selectAllVisibleShops(isSelectAll) {
+        const visibleItems = Array.from(document.querySelectorAll('#shopList .shop-item'))
+            .filter(el => el.style.display !== 'none');
+
+        visibleItems.forEach(item => {
+            const cb = item.querySelector('.shop-checkbox');
+            if (cb) cb.checked = isSelectAll;
+        });
+
+        onShopCheckChange();
+    }
+
+    // คลิกป้าย Summary เพื่อเลือก/ยกเลิกได้หลายร้านพร้อมกัน (Multi-select Toggle)
+    function toggleShopBadge(shopName) {
+        const checkboxes = Array.from(document.querySelectorAll('.shop-checkbox'));
+        const checkedOnes = checkboxes.filter(cb => cb.checked);
+
+        if (checkedOnes.length === uniqueShops.length && uniqueShops.length > 1) {
+            // ถ้าเลือกไว้ทั้งหมดอยู่ แล้วคลิกร้านใดครั้งแรก -> ให้เริ่มเจาะจงที่ร้านนั้นก่อน
+            checkboxes.forEach(cb => cb.checked = (cb.value === shopName));
+        } else {
+            // สลับสถานะเฉพาะร้านที่คลิก (เลือกเพิ่ม หรือ ยกเลิก)
+            const targetCb = checkboxes.find(cb => cb.value === shopName);
+            if (targetCb) {
+                targetCb.checked = !targetCb.checked;
+            }
+            // ถ้ายกเลิกจนไม่เหลือเลย -> กลับมาแสดงทุกร้านอัตโนมัติ
+            const remaining = checkboxes.filter(cb => cb.checked);
+            if (remaining.length === 0) {
+                checkboxes.forEach(cb => cb.checked = true);
+            }
+        }
+
+        onShopCheckChange();
+    }
+
+    function onShopCheckChange() {
+        updateShopButtonLabel();
+        applyFilters();
+    }
+
+    function updateShopButtonLabel() {
+        const checked = document.querySelectorAll('.shop-checkbox:checked');
+        const labelEl = document.getElementById('shopBtnLabel');
+
+        if (uniqueShops.length === 0 || checked.length === uniqueShops.length) {
+            labelEl.textContent = 'ทั้งหมด (All)';
+        } else if (checked.length === 0) {
+            labelEl.textContent = 'ไม่ได้เลือกร้าน';
+        } else if (checked.length === 1) {
+            labelEl.textContent = checked[0].value;
+        } else {
+            labelEl.textContent = `เลือก ${checked.length} ร้าน`;
+        }
+    }
+
+    // 3. เรียงลำดับเมื่อคลิกหัวคอลัมน์
+    function sortByColumn(col) {
+        if (allData.length === 0) return;
+
+        if (sortState.column === col) {
+            sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortState.column = col;
+            sortState.direction = 'asc';
+        }
+
+        updateSortIcons();
+        applyFilters();
+    }
+
+    function updateSortIcons() {
+        const cols = ['seq', 'id', 'firstName', 'lastName', 'shop'];
+        cols.forEach(col => {
+            const th = document.getElementById(`th-${col}`);
+            const icon = th.querySelector('.sort-icon');
+            if (sortState.column === col) {
+                th.classList.add('sort-active');
+                icon.textContent = sortState.direction === 'asc' ? '▲' : '▼';
+            } else {
+                th.classList.remove('sort-active');
+                icon.textContent = '↕';
+            }
+        });
+    }
+
+    function getFilteredAndSortedData() {
+        const inputs = document.querySelectorAll('.filter-input');
+        const filters = Array.from(inputs).map(input => input.value.trim().toLowerCase());
+        const checkedShops = Array.from(document.querySelectorAll('.shop-checkbox:checked'))
+            .map(cb => cb.value);
+
+        const filtered = allData.filter(item => {
+            const matchText =
+                item.seq.toLowerCase().includes(filters[0]) &&
+                item.id.toLowerCase().includes(filters[1]) &&
+                item.firstName.toLowerCase().includes(filters[2]) &&
+                item.lastName.toLowerCase().includes(filters[3]);
+
+            const matchShop = checkedShops.includes(item.shop);
+            return matchText && matchShop;
+        });
+
+        // เรียงลำดับตามคอลัมน์ที่คลิก หรือจัดกลุ่มให้ร้านเดียวกันอยู่ติดกันเมื่อมีการกรองร้าน
+        if (sortState.column) {
+            const col = sortState.column;
+            const dir = sortState.direction === 'asc' ? 1 : -1;
+
+            filtered.sort((a, b) => {
+                if (col === 'seq' || col === 'id') {
+                    const numA = parseFloat(a[col]);
+                    const numB = parseFloat(b[col]);
+                    if (!isNaN(numA) && !isNaN(numB)) {
+                        return (numA - numB) * dir;
+                    }
+                }
+                return a[col].localeCompare(b[col], 'th') * dir;
+            });
+        } else if (checkedShops.length < uniqueShops.length) {
+            filtered.sort((a, b) => a.shop.localeCompare(b.shop, 'th'));
+        }
+
+        return filtered;
+    }
+
+    // แสดงป้ายสรุปยอดแยกตามร้าน (แสดงครบทุกร้านเพื่อให้คลิกเลือกเพิ่ม/ลดได้ตลอด)
+    function renderSummary(filteredData) {
+        const badgesEl = document.getElementById('summaryBadges');
+        const titleEl = document.getElementById('summaryTitle');
+        badgesEl.innerHTML = '';
+
+        const checkedShops = Array.from(document.querySelectorAll('.shop-checkbox:checked'))
+            .map(cb => cb.value);
+        const isAllSelected = (checkedShops.length === uniqueShops.length);
+
+        const activeShopSet = new Set(filteredData.map(item => item.shop));
+        titleEl.textContent = `สรุปจำนวนพนักงานแยกตาม Shop: แสดง ${filteredData.length} คน จาก ${activeShopSet.size} ร้าน (คลิกป้ายเพื่อเลือกได้หลายร้าน)`;
+
+        uniqueShops.forEach(shop => {
+            const isSelected = checkedShops.includes(shop);
+            const badge = document.createElement('button');
+            badge.type = 'button';
+            badge.className = 'shop-badge ' + (isAllSelected ? '' : (isSelected ? 'active' : 'inactive'));
+            badge.innerHTML = `<span>${escapeHtml(shop)}</span><span class="count">${shopCountsAll[shop]}</span>`;
+            badge.onclick = () => toggleShopBadge(shop);
+            badgesEl.appendChild(badge);
+        });
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา</td></tr>';
+            document.getElementById('rowCountText').textContent = 'แสดงข้อมูล 0 รายการ';
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        data.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-center">${escapeHtml(item.seq)}</td>
+                <td class="text-center">${escapeHtml(item.id)}</td>
+                <td>${escapeHtml(item.firstName)}</td>
+                <td>${escapeHtml(item.lastName)}</td>
+                <td class="text-center">${escapeHtml(item.shop)}</td>
+            `;
+            fragment.appendChild(tr);
+        });
+        tbody.appendChild(fragment);
+
+        document.getElementById('rowCountText').textContent =
+            `แสดงข้อมูล ${data.length} จากทั้งหมด ${allData.length} รายการ`;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function applyFilters() {
+        const result = getFilteredAndSortedData();
+        renderSummary(result);
+        renderTable(result);
+    }
+
+    function resetFilters() {
+        document.querySelectorAll('.filter-input').forEach(input => input.value = '');
+        document.getElementById('shopSearchInput').value = '';
+        filterShopDropdownList();
+        sortState = { column: null, direction: 'asc' };
+        updateSortIcons();
+        document.querySelectorAll('.shop-checkbox').forEach(cb => cb.checked = true);
+        onShopCheckChange();
+    }
+
+    // จับภาพพื้นที่ทั้งหมด (หัวข้อ + สรุปยอด + ตาราง) โดยซ่อนแถว Filter
+    async function captureTableCanvas() {
+        const filterRow = document.getElementById('filterRow');
+        const captureArea = document.getElementById('captureArea');
+        const tableScroll = document.getElementById('tableScroll');
+        const menu = document.getElementById('shopDropdownMenu');
+
+        menu.classList.remove('open');
+        filterRow.style.display = 'none';
+        const originalOverflow = tableScroll.style.overflowX;
+        tableScroll.style.overflowX = 'visible';
+
+        const canvas = await html2canvas(captureArea, {
+            scale: 2,
+            backgroundColor: '#ffffff',
+            useCORS: true
+        });
+
+        filterRow.style.display = '';
+        tableScroll.style.overflowX = originalOverflow;
+        return canvas;
+    }
+
+    async function copyTableAsImage() {
+        try {
+            showToast('⏳ กำลังสร้างรูปภาพ...');
+            const canvas = await captureTableCanvas();
+            canvas.toBlob(async (blob) => {
+                try {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({ 'image/png': blob })
+                    ]);
+                    showToast('✅ คัดลอกรูปภาพแล้ว! กด Ctrl+V วางใน MS Teams ได้เลย');
+                } catch (err) {
+                    downloadCanvas(canvas);
+                    showToast('⚠️ เบราว์เซอร์ไม่รองรับการคัดลอกอัตโนมัติ ระบบบันทึกเป็นไฟล์ให้แทนแล้ว');
+                }
+            }, 'image/png');
+        } catch (error) {
+            showToast('❌ เกิดข้อผิดพลาดในการสร้างรูปภาพ');
+            console.error(error);
+        }
+    }
+
+    async function downloadTableAsImage() {
+        try {
+            showToast('⏳ กำลังบันทึกรูปภาพ...');
+            const canvas = await captureTableCanvas();
+            downloadCanvas(canvas);
+            showToast('✅ บันทึกรูปภาพ PNG เรียบร้อยแล้ว');
+        } catch (error) {
+            showToast('❌ เกิดข้อผิดพลาดในการบันทึกรูปภาพ');
+            console.error(error);
+        }
+    }
+
+    function downloadCanvas(canvas) {
+        const link = document.createElement('a');
+        link.download = `table_export_${new Date().toISOString().slice(0, 10)}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }
+
+    function exportToExcel() {
+        const dataToExport = getFilteredAndSortedData().map(item => ({
+            'ลำดับ': isNaN(Number(item.seq)) ? item.seq : Number(item.seq),
+            'ID': item.id,
+            'ชื่อ': item.firstName,
+            'นามสกุล': item.lastName,
+            'Shop': item.shop
+        }));
+
+        if (dataToExport.length === 0) {
+            showToast('⚠️ ไม่มีข้อมูลสำหรับส่งออก Excel');
+            return;
+        }
+
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        ws['!cols'] = [
+            { wch: 8 },
+            { wch: 12 },
+            { wch: 20 },
+            { wch: 25 },
+            { wch: 15 }
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อพนักงาน');
+        XLSX.writeFile(wb, `export_data_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast('✅ ส่งออกไฟล์ Excel สำเร็จ');
+    }
+
+    function clearAll() {
+        document.getElementById('rawInput').value = '';
+        allData = [];
+        headerLines = [];
+        uniqueShops = [];
+        shopCountsAll = {};
+        sortState = { column: null, direction: 'asc' };
+        updateSortIcons();
+
+        document.querySelectorAll('.filter-input').forEach(input => input.value = '');
+        document.getElementById('shopSearchInput').value = '';
+        document.getElementById('shopList').innerHTML = '';
+        document.getElementById('shopBtnLabel').textContent = 'ทั้งหมด (All)';
+        document.getElementById('headerBanner').style.display = 'none';
+        document.getElementById('headerBanner').innerHTML = '';
+        document.getElementById('summaryBox').style.display = 'none';
+        document.getElementById('summaryBadges').innerHTML = '';
+        document.getElementById('filterRow').style.display = 'none';
+        document.getElementById('statusBar').style.display = 'none';
+        document.getElementById('btnCopyImg').disabled = true;
+        document.getElementById('btnDlImg').disabled = true;
+        document.getElementById('btnExcel').disabled = true;
+        document.getElementById('tableBody').innerHTML =
+            '<tr><td colspan="5" class="empty-state">ยังไม่มีข้อมูล กรุณาวางข้อความแล้วกด "แปลงเป็นตาราง"</td></tr>';
+        showToast('🧹 ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว');
+    }
+</script>
+
+</body>
+</html>
